@@ -2790,7 +2790,14 @@ export default function Page() {
             <span className="sidebar-credit-icon"><Code2 size={19} /></span>
             <div className="sidebar-credit-content">
               <small>Designed &amp; developed by</small>
-              <strong>@zlutfi</strong>
+              <a
+                href="https://www.instagram.com/lutfiansyahz_/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram @lutfiansyahz"
+              >
+                @lutfiansyahz
+              </a>
             </div>
           </div>
           <div className="sidebar-credit-footer">Rupiah <span /> Personal Finance</div>
