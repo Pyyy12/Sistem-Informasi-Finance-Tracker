@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -59,16 +58,8 @@ import {
 } from 'lucide-react';
 
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
+  Bar, BarChart, CartesianGrid, Cell, Pie, PieChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 
 import { supabase } from '../lib/supabase';
@@ -554,6 +545,448 @@ function LoadingScreen() {
 /* ==========================================
    08. MAIN COMPONENT
 ========================================== */
+
+const financeChartStyles = `
+.rupiah-chart-grid {
+  --fc-income: #26743e;
+  --fc-expense: #b33d3f;
+  --fc-panel: #fff;
+  --fc-pop: #fff;
+  --fc-line: #dce4df;
+  --fc-ink: #17251c;
+  --fc-muted: #506156;
+  --fc-hover: #f2f7f3;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px;
+  color: var(--fc-ink);
+}
+
+.rupiah-chart-grid[data-theme='dark'] {
+  --fc-income: #a9e69b;
+  --fc-expense: #ffa09a;
+  --fc-panel: #191e1b;
+  --fc-pop: #232b25;
+  --fc-line: #354039;
+  --fc-ink: #f2f7f3;
+  --fc-muted: #b5c3b9;
+  --fc-hover: #252e28;
+}
+
+.rupiah-chart-grid [data-type='income'] { --fc-accent: var(--fc-income); }
+.rupiah-chart-grid [data-type='expense'] { --fc-accent: var(--fc-expense); }
+.rupiah-chart-grid strong[data-type] { color: var(--fc-accent); }
+
+.rupiah-chart-panel {
+  min-width: 0;
+  padding: clamp(15px, 2vw, 24px);
+  background: var(--fc-panel);
+  border: 1px solid var(--fc-line);
+  border-radius: 20px;
+}
+
+.rupiah-chart-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.rupiah-chart-header h3 { margin: 0; color: var(--fc-ink); font-size: 18px; line-height: 1.3; }
+.rupiah-chart-header p, .rupiah-chart-summary p, .rupiah-chart-hint, .rupiah-chart-empty p, .rupiah-chart-noRows { margin: 5px 0 0; color: var(--fc-muted); font-size: 13px; }
+
+.rupiah-chart-badge {
+  flex: none;
+  padding: 5px 9px;
+  border: 1px solid var(--fc-line);
+  border-radius: 8px;
+  color: var(--fc-muted);
+  font-size: 12px;
+}
+
+.rupiah-chart-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 9px 16px; margin: 20px 0 12px; }
+.rupiah-chart-summary strong { display: block; margin-top: 4px; font-size: clamp(20px, 3vw, 28px); overflow-wrap: anywhere; }
+.rupiah-chart-legend, .rupiah-chart-legend span { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.rupiah-chart-legend { gap: 12px; color: var(--fc-muted); font-size: 12px; }
+.rupiah-chart-legend i, .rupiah-chart-categoryLine i { width: 9px; height: 9px; border-radius: 3px; background: var(--fc-accent); }
+.rupiah-chart-bars { width: 100%; height: clamp(190px, 25vw, 255px); min-width: 0; }
+.rupiah-chart-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 3px 4px 0 46px; }
+
+.rupiah-chart-grid button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rupiah-chart-grid button:focus-visible { outline: 2px solid var(--fc-income); outline-offset: 2px; }
+.rupiah-chart-months button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 3px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.rupiah-chart-months button:disabled { color: var(--fc-muted); cursor: default; opacity: .8; }
+.rupiah-chart-months button:not(:disabled):hover, .rupiah-chart-center:hover { background: var(--fc-hover); }
+.rupiah-chart-hint { margin-top: 8px; }
+
+.rupiah-chart-donut { position: relative; height: 210px; }
+.rupiah-chart-center {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  width: 116px;
+  height: 116px;
+  padding: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  text-align: center;
+}
+.rupiah-chart-center span { color: var(--fc-muted); font-size: 11px; }
+.rupiah-chart-center strong { font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
+
+.rupiah-chart-categories { display: grid; gap: 5px; }
+.rupiah-chart-category {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+}
+.rupiah-chart-category:hover { background: var(--fc-hover); border-color: var(--fc-line); }
+.rupiah-chart-categoryLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.rupiah-chart-categoryLine > span { overflow-wrap: anywhere; }
+.rupiah-chart-categoryLine small, .rupiah-chart-categoryLine svg { color: var(--fc-muted); }
+.rupiah-chart-track { height: 4px; overflow: hidden; border-radius: 6px; background: var(--fc-line); }
+.rupiah-chart-track > span { display: block; height: 100%; border-radius: inherit; }
+
+.rupiah-chart-empty { display: grid; justify-items: center; place-content: center; min-height: 175px; gap: 10px; text-align: center; }
+.rupiah-chart-empty button, .rupiah-chart-close {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--fc-line);
+  border-radius: 9px;
+  background: var(--fc-hover);
+}
+
+.rupiah-chart-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(520px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  overflow: auto;
+  color: var(--fc-ink);
+  background: var(--fc-panel);
+  border: 1px solid var(--fc-line);
+  border-radius: 20px;
+  box-shadow: 0 16px 60px #0006;
+}
+.rupiah-chart-dialog::backdrop { background: #09110caa; }
+.rupiah-chart-dialogBody { padding: clamp(14px, 4vw, 24px); }
+.rupiah-chart-close { display: grid; place-items: center; padding: 7px; }
+.rupiah-chart-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.rupiah-chart-switch button {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px;
+  text-align: left;
+  background: var(--fc-panel);
+  border: 1px solid var(--fc-line);
+  border-radius: 10px;
+}
+.rupiah-chart-switch button[aria-pressed='true'] { background: var(--fc-hover); border-color: var(--fc-accent); }
+.rupiah-chart-switch button span { display: flex; align-items: center; gap: 4px; color: var(--fc-muted); font-size: 12px; }
+.rupiah-chart-switch button strong { color: var(--fc-accent); overflow-wrap: anywhere; }
+
+.rupiah-chart-detailTotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 16px 0 9px; color: var(--fc-muted); font-size: 13px; }
+.rupiah-chart-details { list-style: none; margin: 0; padding: 0; }
+.rupiah-chart-details li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--fc-line);
+  overflow-wrap: anywhere;
+}
+.rupiah-chart-details li > strong { text-align: right; }
+.rupiah-chart-details small { display: block; margin-top: 4px; color: var(--fc-muted); font-size: 12px; }
+
+@media (max-width: 1150px) {
+  .rupiah-chart-grid { grid-template-columns: minmax(0, 1fr); }
+}
+`;
+
+type BarRow = { key: string; name: string; Masuk: number; Keluar: number };
+type Slice = { name: string; value: number; color: string };
+type ChartSelection =
+  | { kind: 'month'; month: string; type: TransactionType }
+  | { kind: 'allocation'; category?: string };
+
+type FinanceChartsProps = {
+  bars: BarRow[];
+  pie: Slice[];
+  rows: Tx[];
+  scoped: Tx[];
+  month: string;
+  net: number;
+  expense: number;
+  dark: boolean;
+  reducedMotion: boolean;
+  onAdd: (type: TransactionType) => void;
+};
+
+const series = [
+  { type: 'income', key: 'Masuk', label: 'Pemasukan', Icon: ArrowDownLeft },
+  { type: 'expense', key: 'Keluar', label: 'Pengeluaran', Icon: ArrowUpRight },
+] as const;
+
+const tooltipStyle = {
+  background: 'var(--fc-pop)',
+  border: '1px solid var(--fc-line)',
+  borderRadius: 12,
+  color: 'var(--fc-ink)',
+  padding: '9px 12px',
+  fontSize: 13,
+};
+
+function FinanceCharts({
+  bars, pie, rows, scoped, month, net, expense, dark, reducedMotion,
+  onAdd,
+}: FinanceChartsProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selection, setSelection] = useState<ChartSelection | null>(null);
+  const isOpen = selection !== null;
+  const monthChoice = selection?.kind === 'month' ? selection : null;
+  const category = selection?.kind === 'allocation' ? selection.category : undefined;
+  const selectedBar = bars.find((bar) => bar.key === monthChoice?.month);
+  const hasBars = bars.some((bar) => bar.Masuk > 0 || bar.Keluar > 0);
+
+  const detailRows = selection
+    ? (monthChoice ? rows : scoped)
+        .filter((row) => monthChoice
+          ? row.type === monthChoice.type && row.date.startsWith(monthChoice.month)
+          : row.type === 'expense' && (category === undefined || row.category === category))
+        .sort((a, b) => b.date.localeCompare(a.date))
+    : [];
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    const previousOverflow = document.body.style.overflow;
+    element.showModal();
+    document.body.style.overflow = 'hidden';
+    return () => {
+      if (element.open) element.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
+
+  function openMonth(index: number, type: TransactionType) {
+    const bar = bars[index];
+    if (bar) setSelection({ kind: 'month', month: bar.key, type });
+  }
+
+  return (
+    <div className="rupiah-chart-grid" data-theme={dark ? 'dark' : 'light'}>
+      <style>{financeChartStyles}</style>
+      <section className="rupiah-chart-panel" aria-labelledby="cashflow-title">
+        <div className="rupiah-chart-header">
+          <div>
+            <h3 id="cashflow-title">Arus kas</h3>
+            <p>Pemasukan dan pengeluaran per bulan</p>
+          </div>
+          <span className="rupiah-chart-badge">6 bulan</span>
+        </div>
+
+        <div className="rupiah-chart-summary">
+          <div>
+            <p>Selisih periode terpilih</p>
+            <strong data-type={net < 0 ? 'expense' : 'income'}>
+              {net > 0 ? '+' : ''}{money(net)}
+            </strong>
+          </div>
+          <div className="rupiah-chart-legend">
+            {series.map(({ type, label }) => (
+              <span key={type} data-type={type}><i />{label}</span>
+            ))}
+          </div>
+        </div>
+
+        {hasBars ? (
+          <>
+            <div className="rupiah-chart-bars">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={bars} barGap={4} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke="var(--fc-line)" strokeDasharray="4 4" />
+                  <XAxis dataKey="name" hide />
+                  <YAxis width={46} tickFormatter={compactMoney} axisLine={false} tickLine={false}
+                    allowDecimals={false} tick={{ fill: 'var(--fc-muted)', fontSize: 11 }} />
+                  <Tooltip shared={false} cursor={false} contentStyle={tooltipStyle}
+                    itemStyle={{ color: 'var(--fc-ink)' }} labelStyle={{ color: 'var(--fc-ink)' }}
+                    wrapperStyle={{ pointerEvents: 'none' }}
+                    formatter={(value) => money(Number(value))} />
+                  {series.map(({ type, key, label }) => (
+                    <Bar key={key} dataKey={key} name={label} fill={`var(--fc-${type})`}
+                      radius={[5, 5, 0, 0]} maxBarSize={28} cursor="pointer"
+                      isAnimationActive={!reducedMotion} animationDuration={400}
+                      onClick={(_, index) => openMonth(index, type)} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="rupiah-chart-months">
+              {bars.map((bar, index) => (
+                <button key={bar.key} type="button" disabled={!bar.Masuk && !bar.Keluar}
+                  aria-label={`Lihat transaksi ${formatPeriod(bar.key)}`}
+                  onClick={() => openMonth(index, bar.Masuk ? 'income' : 'expense')}>
+                  {bar.name}
+                </button>
+              ))}
+            </div>
+            <p className="rupiah-chart-hint">Pilih batang atau nama bulan untuk melihat transaksi.</p>
+          </>
+        ) : (
+          <div className="rupiah-chart-empty">
+            <p>Belum ada aktivitas arus kas.</p>
+            <button type="button" onClick={() => onAdd('income')}>Catat pemasukan</button>
+          </div>
+        )}
+      </section>
+
+      <section className="rupiah-chart-panel" aria-labelledby="allocation-title">
+        <div className="rupiah-chart-header">
+          <div>
+            <h3 id="allocation-title">Alokasi pengeluaran</h3>
+            <p>{formatPeriod(month)}</p>
+          </div>
+        </div>
+
+        {pie.length > 0 ? (
+          <>
+            <div className="rupiah-chart-donut">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={pie} dataKey="value" nameKey="name" cy="56%"
+                    innerRadius={63} outerRadius={84} paddingAngle={pie.length > 1 ? 3 : 0}
+                    stroke="none" cursor="pointer" isAnimationActive={!reducedMotion}
+                    animationDuration={400}
+                    onClick={(_, index) => {
+                      const slice = pie[index];
+                      if (slice) setSelection({ kind: 'allocation', category: slice.name });
+                    }}>
+                    {pie.map((item) => <Cell key={item.name} fill={item.color} />)}
+                  </Pie>
+                  <Tooltip position={{ x: 0, y: 0 }} contentStyle={tooltipStyle}
+                    itemStyle={{ color: 'var(--fc-ink)' }} separator=" · "
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 2 }}
+                    formatter={(value) => money(Number(value))} />
+                </PieChart>
+              </ResponsiveContainer>
+              <button type="button" className="rupiah-chart-center"
+                aria-label={`Lihat semua pengeluaran, ${money(expense)}`}
+                onClick={() => setSelection({ kind: 'allocation' })}>
+                <span>Total pengeluaran</span><strong>{money(expense)}</strong>
+              </button>
+            </div>
+
+            <div className="rupiah-chart-categories">
+              {pie.map((item) => {
+                const percentage = expense > 0 ? item.value / expense * 100 : 0;
+                return (
+                  <button key={item.name} type="button" className="rupiah-chart-category"
+                    onClick={() => setSelection({ kind: 'allocation', category: item.name })}>
+                    <span className="rupiah-chart-categoryLine">
+                      <i style={{ background: item.color }} />
+                      <span>{item.name}</span>
+                      <strong>{money(item.value)}</strong>
+                      <small>{percentage.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%</small>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </span>
+                    <span className="rupiah-chart-track" aria-hidden="true">
+                      <span style={{ width: `${percentage}%`, background: item.color }} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="rupiah-chart-empty">
+            <p>Belum ada pengeluaran.</p>
+            <button type="button" onClick={() => onAdd('expense')}>Catat pengeluaran</button>
+          </div>
+        )}
+      </section>
+
+      <dialog ref={dialog} className="rupiah-chart-dialog" aria-labelledby="chart-detail-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          setSelection(null);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setSelection(null);
+        }}>
+        {selection && (
+          <div className="rupiah-chart-dialogBody">
+            <div className="rupiah-chart-header">
+              <div>
+                <h3 id="chart-detail-title">{monthChoice ? 'Detail arus kas' : category ?? 'Detail pengeluaran'}</h3>
+                <p>{formatPeriod(monthChoice?.month ?? month)}</p>
+              </div>
+              <button type="button" className="rupiah-chart-close" aria-label="Tutup detail"
+                onClick={() => setSelection(null)}><X size={19} /></button>
+            </div>
+            {monthChoice && (
+              <div className="rupiah-chart-switch" aria-label="Jenis transaksi" role="group">
+                {series.map(({ type, key, label, Icon }) => (
+                  <button key={type} type="button" data-type={type} aria-pressed={monthChoice.type === type}
+                    onClick={() => setSelection({ ...monthChoice, type })}>
+                    <span><Icon size={15} />{label}</span>
+                    <strong>{money(selectedBar?.[key] ?? 0)}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="rupiah-chart-detailTotal" aria-live="polite">
+              <span>{detailRows.length} transaksi</span>
+              <strong data-type={monthChoice?.type ?? 'expense'}>
+                {money(detailRows.reduce((sum, row) => sum + Number(row.amount), 0))}
+              </strong>
+            </div>
+            {detailRows.length ? (
+              <ul className="rupiah-chart-details">
+                {detailRows.map((row) => (
+                  <li key={row.id}>
+                    <div>
+                      <strong>{row.title}</strong>
+                      <small>{row.category} · {formatDate(row.date)}</small>
+                    </div>
+                    <strong data-type={row.type}>{row.type === 'income' ? '+' : '−'}{money(Number(row.amount))}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="rupiah-chart-noRows">Belum ada transaksi untuk pilihan ini.</p>}
+          </div>
+        )}
+      </dialog>
+    </div>
+  );
+}
 
 export default function Page() {
   const [rows, setRows] = useState<Tx[]>([]);
@@ -1334,6 +1767,7 @@ export default function Page() {
         );
 
         return {
+          key,
           name: date.toLocaleDateString(
             'id-ID',
             { month: 'short' }
@@ -1362,12 +1796,6 @@ export default function Page() {
       }
     );
   }, [rows, month]);
-
-  const hasChartData = bars.some(
-    (item) =>
-      item.Masuk > 0 ||
-      item.Keluar > 0
-  );
 
   /* ==========================================
      22. AUTHENTICATION
@@ -3890,411 +4318,18 @@ export default function Page() {
                        41. CHARTS
                     ========================== */}
 
-                    <div className="charts">
-
-                      {/* Cash Flow */}
-
-                      <section className="panel cashflow-panel">
-
-                        <div className="sectionhead">
-
-                          <div>
-
-                            <h3>Arus kas</h3>
-
-                            <p>
-                              Pemasukan dan pengeluaran
-                            </p>
-
-                          </div>
-
-                          <span className="chart-period">
-                            6 bulan
-                          </span>
-
-                        </div>
-
-                        <div className="cashflow-summary">
-
-                          <div>
-
-                            <small>
-                              Selisih periode terpilih
-                            </small>
-
-                            <strong
-                              className={
-                                totals.netIncome >= 0
-                                  ? 'green'
-                                  : 'out'
-                              }
-                            >
-                              {totals.netIncome > 0
-                                ? '+'
-                                : ''}
-
-                              {money(totals.netIncome)}
-                            </strong>
-
-                          </div>
-
-                          <div className="legend">
-
-                            <span>
-                              <i className="legend-income" />
-                              Pemasukan
-                            </span>
-
-                            <span>
-                              <i className="legend-expense" />
-                              Pengeluaran
-                            </span>
-
-                          </div>
-
-                        </div>
-
-                        {hasChartData ? (
-
-                          <div className="chart">
-
-                            <ResponsiveContainer
-                              width="100%"
-                              height="100%"
-                            >
-
-                              <BarChart
-                                data={bars}
-                                barGap={5}
-                                margin={{
-                                  top: 12,
-                                  right: 4,
-                                  left: -8,
-                                  bottom: 0,
-                                }}
-                              >
-
-                                <CartesianGrid
-                                  vertical={false}
-                                  stroke="var(--line)"
-                                  strokeDasharray="4 4"
-                                />
-
-                                <XAxis
-                                  dataKey="name"
-                                  axisLine={false}
-                                  tickLine={false}
-                                  tickMargin={12}
-                                  tick={{
-                                    fill: 'var(--muted)',
-                                    fontSize: 11,
-                                  }}
-                                />
-
-                                <YAxis
-                                  tickFormatter={compactMoney}
-                                  axisLine={false}
-                                  tickLine={false}
-                                  allowDecimals={false}
-                                  tick={{
-                                    fill: 'var(--muted)',
-                                    fontSize: 11,
-                                  }}
-                                />
-
-                                <Tooltip
-                                  formatter={(value) =>
-                                    money(Number(value))
-                                  }
-                                  cursor={{
-                                    fill: 'var(--hover)',
-                                  }}
-                                  contentStyle={{
-                                    background: 'var(--panel)',
-                                    border: '1px solid var(--line)',
-                                    borderRadius: 12,
-                                    color: 'var(--ink)',
-                                  }}
-                                  labelStyle={{
-                                    color: 'var(--ink)',
-                                  }}
-                                />
-
-                                <Bar
-                                  dataKey="Masuk"
-                                  name="Pemasukan"
-                                  fill={
-                                    dark
-                                      ? '#a9df9b'
-                                      : '#287b55'
-                                  }
-                                  radius={[5, 5, 0, 0]}
-                                  maxBarSize={28}
-                                  isAnimationActive={
-                                    !reducedMotion
-                                  }
-                                  animationDuration={650}
-                                />
-
-                                <Bar
-                                  dataKey="Keluar"
-                                  name="Pengeluaran"
-                                  fill={
-                                    dark
-                                      ? '#d49a87'
-                                      : '#d18b72'
-                                  }
-                                  radius={[5, 5, 0, 0]}
-                                  maxBarSize={28}
-                                  isAnimationActive={
-                                    !reducedMotion
-                                  }
-                                  animationDuration={750}
-                                />
-
-                              </BarChart>
-
-                            </ResponsiveContainer>
-
-                          </div>
-
-                        ) : (
-
-                          <div className="chart-empty-state">
-
-                            <div
-                              className="empty-chart-bars"
-                              aria-hidden="true"
-                            >
-                              {[25, 42, 34, 65, 52, 80]
-                                .map((height, index) => (
-                                  <span
-                                    key={index}
-                                    style={{
-                                      height: `${height}%`,
-                                    }}
-                                  />
-                                ))}
-                            </div>
-
-                            <strong>
-                              Belum ada aktivitas arus kas
-                            </strong>
-
-                            <p>
-                              Grafik akan muncul setelah
-                              transaksi pertama dicatat.
-                            </p>
-
-                            <button
-                              type="button"
-                              className="text-button"
-                              onClick={() =>
-                                openTransaction('income')
-                              }
-                            >
-                              Catat pemasukan
-
-                              <ArrowRight size={16} />
-                            </button>
-
-                          </div>
-
-                        )}
-
-                      </section>
-
-                      {/* Expense Allocation */}
-
-                      <section className="panel allocation-panel">
-
-                        <div className="sectionhead">
-
-                          <div>
-
-                            <h3>Alokasi pengeluaran</h3>
-
-                            <p>
-                              Berdasarkan kategori transaksi
-                            </p>
-
-                          </div>
-
-                        </div>
-
-                        {pie.length ? (
-                          <>
-
-                            <div className="donut-wrapper">
-
-                              <div className="chart donut">
-
-                                <ResponsiveContainer
-                                  width="100%"
-                                  height="100%"
-                                >
-
-                                  <PieChart>
-
-                                    <Pie
-                                      data={pie}
-                                      dataKey="value"
-                                      nameKey="name"
-                                      innerRadius={60}
-                                      outerRadius={85}
-                                      paddingAngle={3}
-                                      stroke="none"
-                                      isAnimationActive={
-                                        !reducedMotion
-                                      }
-                                      animationDuration={700}
-                                    >
-
-                                      {pie.map((item) => (
-                                        <Cell
-                                          key={item.name}
-                                          fill={item.color}
-                                        />
-                                      ))}
-
-                                    </Pie>
-
-                                    <Tooltip
-                                      formatter={(value) =>
-                                        money(Number(value))
-                                      }
-                                      contentStyle={{
-                                        background: 'var(--panel)',
-                                        borderColor: 'var(--line)',
-                                        borderRadius: 12,
-                                        color: 'var(--ink)',
-                                      }}
-                                    />
-
-                                  </PieChart>
-
-                                </ResponsiveContainer>
-
-                              </div>
-
-                              <div className="donut-center">
-
-                                <small>
-                                  Total pengeluaran
-                                </small>
-
-                                <strong>
-                                  {money(totals.expense)}
-                                </strong>
-
-                              </div>
-
-                            </div>
-
-                            <div className="categories">
-
-                              {pie.map((item) => {
-                                const percentage =
-                                  totals.expense
-                                    ? (
-                                        item.value /
-                                        totals.expense
-                                      ) * 100
-                                    : 0;
-
-                                return (
-                                  <div
-                                    key={item.name}
-                                    className="category-item"
-                                  >
-
-                                    <div className="category-top">
-
-                                      <span className="category-name">
-
-                                        <i
-                                          style={{
-                                            background: item.color,
-                                          }}
-                                        />
-
-                                        {item.name}
-
-                                      </span>
-
-                                      <span className="category-amount">
-
-                                        <strong>
-                                          {money(item.value)}
-                                        </strong>
-
-                                        <small>
-                                          {percentage.toFixed(1)}%
-                                        </small>
-
-                                      </span>
-
-                                    </div>
-
-                                    <div className="category-track">
-
-                                      <span
-                                        style={{
-                                          width: `${percentage}%`,
-                                          background: item.color,
-                                        }}
-                                      />
-
-                                    </div>
-
-                                  </div>
-                                );
-                              })}
-
-                            </div>
-
-                          </>
-                        ) : (
-
-                          <div className="allocation-empty">
-
-                            <div
-                              className="empty-donut"
-                              aria-hidden="true"
-                            >
-                              <span>
-                                <Wallet size={27} />
-                              </span>
-                            </div>
-
-                            <strong>
-                              Belum ada pengeluaran
-                            </strong>
-
-                            <p>
-                              Catat pengeluaran untuk
-                              melihat alokasi keuanganmu.
-                            </p>
-
-                            <button
-                              type="button"
-                              className="text-button"
-                              onClick={() =>
-                                openTransaction('expense')
-                              }
-                            >
-                              Catat pengeluaran
-
-                              <ArrowRight size={16} />
-                            </button>
-
-                          </div>
-
-                        )}
-
-                      </section>
-
-                    </div>
+                    <FinanceCharts
+                      bars={bars}
+                      pie={pie}
+                      rows={rows}
+                      scoped={scoped}
+                      month={month}
+                      net={totals.netIncome}
+                      expense={totals.expense}
+                      dark={dark}
+                      reducedMotion={reducedMotion}
+                      onAdd={openTransaction}
+                    />
 
                   </>
                 )}
