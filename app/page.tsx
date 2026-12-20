@@ -555,8 +555,136 @@ function LoadingScreen() {
    08. MAIN COMPONENT
 ========================================== */
 
+type ChartDetail = {
+  title: string;
+  period: string;
+  transactions: Tx[];
+};
+
+function ChartDetailDialog({
+  detail,
+  dark,
+  onClose,
+}: {
+  detail: ChartDetail;
+  dark: boolean;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const ink = dark ? '#f1f7f3' : '#18251d';
+  const muted = dark ? '#b8c6bd' : '#526158';
+  const line = dark ? '#3d4b42' : '#d7e1da';
+  const total = detail.transactions.reduce((sum, row) => sum + Number(row.amount), 0);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const overflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="chart-detail-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        margin: 'auto',
+        boxSizing: 'border-box',
+        width: 'min(500px, calc(100% - 32px))',
+        maxHeight: 'calc(100dvh - 32px)',
+        overflow: 'auto',
+        padding: 0,
+        border: `1px solid ${line}`,
+        borderRadius: 18,
+        background: dark ? '#1c231e' : '#fff',
+        color: ink,
+        boxShadow: '0 14px 48px #0007',
+      }}
+    >
+      <div style={{ padding: 'clamp(16px, 4vw, 24px)' }}>
+        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+          <div>
+            <h2 id="chart-detail-title" style={{ margin: 0, fontSize: 19 }}>
+              {detail.title}
+            </h2>
+            <p style={{ margin: '4px 0 0', color: muted }}>{detail.period}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Tutup detail"
+            onClick={onClose}
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+              width: 36,
+              height: 36,
+              border: `1px solid ${line}`,
+              borderRadius: 8,
+              color: ink,
+              background: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, margin: '18px 0 8px' }}>
+          <span style={{ color: muted }}>{detail.transactions.length} transaksi</span>
+          <strong>{money(total)}</strong>
+        </div>
+
+        {detail.transactions.length ? (
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+            {detail.transactions.map((row) => (
+              <li
+                key={row.id}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 0',
+                  borderTop: `1px solid ${line}`,
+                }}
+              >
+                <div style={{ overflowWrap: 'anywhere' }}>
+                  <strong>{row.title}</strong>
+                  <small style={{ display: 'block', marginTop: 3, color: muted }}>
+                    {row.category} · {formatDate(row.date)}
+                  </small>
+                </div>
+                <strong>{row.type === 'income' ? '+' : '−'}{money(Number(row.amount))}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p style={{ color: muted, margin: '8px 0 0' }}>Belum ada transaksi untuk pilihan ini.</p>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
 export default function Page() {
   const [rows, setRows] = useState<Tx[]>([]);
+  const [chartDetail, setChartDetail] = useState<ChartDetail | null>(null);
 
   const [user, setUser] =
     useState<SupabaseUser | null>(null);
@@ -1334,6 +1462,7 @@ export default function Page() {
         );
 
         return {
+          key,
           name: date.toLocaleDateString(
             'id-ID',
             { month: 'short' }
@@ -1368,6 +1497,32 @@ export default function Page() {
       item.Masuk > 0 ||
       item.Keluar > 0
   );
+
+  function openCashflowDetail(index: number, type: TransactionType) {
+    const item = bars[index];
+    if (!item) return;
+
+    setChartDetail({
+      title: type === 'income' ? 'Detail pemasukan' : 'Detail pengeluaran',
+      period: formatPeriod(item.key),
+      transactions: rows
+        .filter((row) => row.type === type && row.date.startsWith(item.key))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    });
+  }
+
+  function openAllocationDetail(index: number) {
+    const item = pie[index];
+    if (!item) return;
+
+    setChartDetail({
+      title: `Pengeluaran · ${item.name}`,
+      period: formatPeriod(month),
+      transactions: scoped
+        .filter((row) => row.type === 'expense' && row.category === item.name)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    });
+  }
 
   /* ==========================================
      22. AUTHENTICATION
@@ -4022,6 +4177,8 @@ export default function Page() {
 
                                 <Bar
                                   dataKey="Masuk"
+                                  cursor="pointer"
+                                  onClick={(_, index) => openCashflowDetail(index, 'income')}
                                   name="Pemasukan"
                                   fill={
                                     dark
@@ -4038,6 +4195,8 @@ export default function Page() {
 
                                 <Bar
                                   dataKey="Keluar"
+                                  cursor="pointer"
+                                  onClick={(_, index) => openCashflowDetail(index, 'expense')}
                                   name="Pengeluaran"
                                   fill={
                                     dark
@@ -4140,6 +4299,8 @@ export default function Page() {
                                       data={pie}
                                       dataKey="value"
                                       nameKey="name"
+                                      cursor="pointer"
+                                      onClick={(_, index) => openAllocationDetail(index)}
                                       innerRadius={60}
                                       outerRadius={85}
                                       paddingAngle={3}
@@ -4160,14 +4321,41 @@ export default function Page() {
                                     </Pie>
 
                                     <Tooltip
-                                      formatter={(value) =>
-                                        money(Number(value))
-                                      }
-                                      contentStyle={{
-                                        background: 'var(--panel)',
-                                        borderColor: 'var(--line)',
-                                        borderRadius: 12,
-                                        color: 'var(--ink)',
+                                      wrapperStyle={{
+                                        pointerEvents: 'none',
+                                        zIndex: 2,
+                                      }}
+                                      content={({ active, payload }) => {
+                                        const entry = payload?.[0];
+                                        if (!active || typeof entry?.value !== 'number') {
+                                          return null;
+                                        }
+
+                                        return (
+                                          <div
+                                            className="expense-chart-tooltip"
+                                            style={{
+                                              display: 'grid',
+                                              gap: 4,
+                                              padding: '9px 12px',
+                                              border: '1px solid #435247',
+                                              borderRadius: 10,
+                                              backgroundColor: '#1d2720',
+                                              color: '#f5faf6',
+                                              fontFamily: 'system-ui, "Segoe UI", sans-serif',
+                                              fontSize: 13,
+                                              lineHeight: 1.35,
+                                              boxShadow: '0 6px 18px #0004',
+                                            }}
+                                          >
+                                            <span style={{ color: '#e0ebe2', fontWeight: 600 }}>
+                                              {entry.name ?? 'Pengeluaran'}
+                                            </span>
+                                            <strong style={{ color: '#fff', fontSize: 15 }}>
+                                              {money(entry.value)}
+                                            </strong>
+                                          </div>
+                                        );
                                       }}
                                     />
 
@@ -4177,7 +4365,7 @@ export default function Page() {
 
                               </div>
 
-                              <div className="donut-center">
+                              <div className="donut-center" style={{ pointerEvents: 'none' }}>
 
                                 <small>
                                   Total pengeluaran
@@ -4872,6 +5060,14 @@ export default function Page() {
       {/* ======================================
          48. TRANSACTION MODAL
       ====================================== */}
+
+      {chartDetail && (
+        <ChartDetailDialog
+          detail={chartDetail}
+          dark={dark}
+          onClose={() => setChartDetail(null)}
+        />
+      )}
 
       {draft && (
         <div
